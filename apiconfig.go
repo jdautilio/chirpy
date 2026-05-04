@@ -25,7 +25,14 @@ func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
 func (cfg *apiConfig) metricsHandler(w http.ResponseWriter, _ *http.Request) {
 	serverHits := cfg.fileserverHits.Load()
 
-	fmt.Fprintf(w, "Hits: %d", serverHits)
+	w.Header().Set("Content-Type", "text/html")
+
+	fmt.Fprintf(w, `<html>
+  <body>
+    <h1>Welcome, Chirpy Admin</h1>
+    <p>Chirpy has been visited %d times!</p>
+  </body>
+</html>` , serverHits)
 }
 
 func (cfg *apiConfig) resetHandler(_ http.ResponseWriter, _ *http.Request) {

@@ -14,9 +14,10 @@ func main() {
 	cfg := apiConfig{}
 	serveMux := http.NewServeMux()
 
-	serveMux.HandleFunc("GET  /api/healthz", healthHandler)
-	serveMux.HandleFunc("GET  /api/metrics", cfg.metricsHandler)
-	serveMux.HandleFunc("POST /api/reset", cfg.resetHandler)
+	serveMux.HandleFunc("GET  /api/healthz",   healthHandler)
+
+	serveMux.HandleFunc("GET  /admin/metrics", cfg.metricsHandler)
+	serveMux.HandleFunc("POST /admin/reset",   cfg.resetHandler)
 
 	fileServer :=
 		cfg.middlewareMetricsInc(
