@@ -20,7 +20,7 @@ func validateChirpHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type SuccessResponse struct {
-		Valid bool `json:"valid"`
+		CleanedBody string `json:"cleaned_body"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -36,7 +36,7 @@ func validateChirpHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	respond(w, 200, SuccessResponse{ true })
+	respond(w, 200, SuccessResponse{ clean(expectedBody.Body) })
 }
 
 func main() {
