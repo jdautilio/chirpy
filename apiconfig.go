@@ -3,11 +3,13 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"chirpy/internal/database"
 	"sync/atomic"
 )
 
 type apiConfig struct {
 	fileserverHits atomic.Int32
+	dbQueries      *database.Queries
 }
 
 func (cfg *apiConfig) reset() {
