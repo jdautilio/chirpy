@@ -12,3 +12,8 @@ returning *;
 -- name: DeleteUsers :many
 delete from users
 returning *;
+
+
+-- name: GetUserByEmail :one
+select * from users
+where email = $1;
