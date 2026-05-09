@@ -1,11 +1,11 @@
 package main
 
 import (
+	"chirpy/internal/database"
 	"database/sql"
 	"log"
 	"net/http"
 	"os"
-	"chirpy/internal/database"
 
 	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
@@ -19,18 +19,20 @@ func healthHandler(w http.ResponseWriter, _ *http.Request) {
 func main() {
 	cfg := apiConfig{}
 
-	if err := setupDatabase(&cfg); err != nil {
-		log.Fatal("failed to setup database: ", err)
-		return
+	if err := cfg.initialize(); err != nil {
+		log.Fatal("failed to initialize config: ", err)
 	}
 
 	serveMux := http.NewServeMux()
 
 	serveMux.HandleFunc("GET  /api/healthz",        healthHandler)
-	serveMux.HandleFunc("POST /api/validate_chirp", validateChirpHandler)
+
+	serveMux.HandleFunc("POST /api/users", cfg.CreateUserHandler)
 
 	serveMux.HandleFunc("GET  /admin/metrics", cfg.metricsHandler)
 	serveMux.HandleFunc("POST /admin/reset",   cfg.resetHandler)
+
+	serveMux.HandleFunc("POST /api/chirps", cfg.createChirpHandler)
 
 	fileServer :=
 		cfg.middlewareMetricsInc(
@@ -47,6 +49,16 @@ func main() {
 	}
 
 	server.ListenAndServe()
+}
+
+func (cfg *apiConfig) initialize() error {
+	if err := setupDatabase(cfg); err != nil {
+		log.Fatal("failed to setup db: ", err)
+	}
+
+	cfg.platform = os.Getenv("PLATFORM")
+
+	return nil
 }
 
 func setupDatabase(cfg *apiConfig) error {

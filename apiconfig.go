@@ -1,15 +1,17 @@
 package main
 
 import (
-	"fmt"
-	"net/http"
 	"chirpy/internal/database"
+	"fmt"
+	"log"
+	"net/http"
 	"sync/atomic"
 )
 
 type apiConfig struct {
 	fileserverHits atomic.Int32
 	dbQueries      *database.Queries
+	platform       string
 }
 
 func (cfg *apiConfig) reset() {
@@ -37,6 +39,25 @@ func (cfg *apiConfig) metricsHandler(w http.ResponseWriter, _ *http.Request) {
 </html>` , serverHits)
 }
 
-func (cfg *apiConfig) resetHandler(_ http.ResponseWriter, _ *http.Request) {
+func (cfg *apiConfig) resetHandler(w http.ResponseWriter, r *http.Request) {
+	if cfg.platform != "dev" {
+		log.Println("Tried to reset db out of dev platform")
+		w.WriteHeader(403)
+		return
+	}
+
+	if err := cfg.dbQueries.DeleteChirps(r.Context()); err != nil {
+		log.Println("Failed to delete chirps: ", err)
+		w.WriteHeader(500)
+		return
+	}
+
+	_, err := cfg.dbQueries.DeleteUsers(r.Context())
+	if err != nil {
+		log.Println("Failed to delete users: ", err)
+		w.WriteHeader(500)
+		return
+	}
+
 	cfg.reset()
 }

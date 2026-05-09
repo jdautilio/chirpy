@@ -7,3 +7,7 @@ values (
   $1
 )
 returning *;
+
+-- name: DeleteUsers :many
+delete from users
+returning *;
