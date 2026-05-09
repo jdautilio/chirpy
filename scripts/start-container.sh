@@ -1,8 +1,11 @@
 docker run -d \
-  --name chippy \
+  --name chirpy \
   -e POSTGRES_PASSWORD=password \
   -e POSTGRES_USER=postgres \
+  -e GOOSE_DRIVER=postgres \
+  -e GOOSE_DBSTRING=postgres://postgres:password@localhost:5432/chirpy \
+  -e GOOSE_MIGRATION_DIR=/chirpy/sql/schema \
   -v pg15_data:/var/lib/postgresql/data \
-  -v "$(pwd)":/chippy \
-  -w /chippy \
-  chippy
+  -v "$(pwd)":/chirpy \
+  -w /chirpy \
+  chirpy

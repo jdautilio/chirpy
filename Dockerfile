@@ -8,6 +8,9 @@ RUN apt-get update && apt-get install -y curl && \
 # Add Go to PATH
 ENV PATH="/root/.local/opt/go/bin:/root/go/bin:$PATH"
 
+
+
 # Install Boot.dev CLI
 RUN go install github.com/bootdotdev/bootdev@latest
 RUN go install github.com/pressly/goose/v3/cmd/goose@latest
+RUN go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
