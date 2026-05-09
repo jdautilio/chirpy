@@ -2,6 +2,8 @@ package main
 
 import (
 	"chirpy/internal/database"
+	"database/sql"
+	"errors"
 	"log"
 	"net/http"
 	"time"
@@ -64,6 +66,34 @@ func (cfg *apiConfig) listChirpsHandler(w http.ResponseWriter, r *http.Request) 
 	chirpSchemas := Map(chirps, asChirpSchema)
 
 	respond(w, 200, chirpSchemas)
+}
+
+func (cfg *apiConfig) getChirpHandler(w http.ResponseWriter, r *http.Request) {
+	chirpIDStr := r.PathValue("chirpID")
+	if chirpIDStr == "" {
+		respond(w, 400, struct{ Error string `json:"error"` }{ "Param missing: chirpID" })
+		return
+	}
+
+	chirpID, err := uuid.Parse(chirpIDStr)
+	if err != nil {
+		respond(w, 400, struct{ Error string `json:"error"` }{ "Bad ID format: " + chirpIDStr })
+		return
+	}
+
+	chirp, err := cfg.dbQueries.GetChirp(r.Context(), chirpID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			w.WriteHeader(404)
+			return
+		}
+
+		log.Println("Failed to get chirp: ", err)
+		http.Error(w, "Failed to get chirp", http.StatusInternalServerError)
+		return
+	}
+
+	respond(w, 200, asChirpSchema(chirp))
 }
 
 func asChirpSchema(chirp database.Chirp) chirpSchema {

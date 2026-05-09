@@ -25,15 +25,15 @@ func main() {
 
 	serveMux := http.NewServeMux()
 
-	serveMux.HandleFunc("GET  /api/healthz",        healthHandler)
-
-	serveMux.HandleFunc("POST /api/users", cfg.CreateUserHandler)
-
 	serveMux.HandleFunc("GET  /admin/metrics", cfg.metricsHandler)
 	serveMux.HandleFunc("POST /admin/reset",   cfg.resetHandler)
 
-	serveMux.HandleFunc("GET  /api/chirps", cfg.listChirpsHandler)
-	serveMux.HandleFunc("POST /api/chirps", cfg.createChirpHandler)
+	serveMux.HandleFunc("GET  /api/healthz", healthHandler)
+	serveMux.HandleFunc("POST /api/users",   cfg.CreateUserHandler)
+
+	serveMux.HandleFunc("GET  /api/chirps",           cfg.listChirpsHandler)
+	serveMux.HandleFunc("GET  /api/chirps/{chirpID}", cfg.getChirpHandler)
+	serveMux.HandleFunc("POST /api/chirps",           cfg.createChirpHandler)
 
 	fileServer :=
 		cfg.middlewareMetricsInc(
