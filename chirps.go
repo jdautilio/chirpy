@@ -9,19 +9,18 @@ import (
 	"github.com/google/uuid"
 )
 
+type chirpSchema struct {
+	Id        uuid.UUID `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Body      string    `json:"body"`
+	UserId    uuid.UUID `json:"user_id"`
+}
+
 func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request) {
 	type params struct {
 		Body   string    `json:"body"`
 		UserId uuid.UUID `json:"user_id"`
-	}
-
-
-	type retVal struct {
-		Id        uuid.UUID `json:"id"`
-		CreatedAt time.Time `json:"created_at"`
-		UpdatedAt time.Time `json:"updated_at"`
-		Body      string    `json:"body"`
-		UserId    uuid.UUID `json:"user_id"`
 	}
 
 	type errorStruct struct {
@@ -51,11 +50,28 @@ func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	respond(w, 201, retVal{
+	respond(w, 201, asChirpSchema(chirp))
+}
+
+func (cfg *apiConfig) listChirpsHandler(w http.ResponseWriter, r *http.Request) {
+	chirps, err := cfg.dbQueries.ListChirpsByCreatedAtAsc(r.Context())
+	if (err != nil) {
+		log.Println("Failed to list chirps:", err)
+		w.WriteHeader(500)
+		return
+	}
+
+	chirpSchemas := Map(chirps, asChirpSchema)
+
+	respond(w, 200, chirpSchemas)
+}
+
+func asChirpSchema(chirp database.Chirp) chirpSchema {
+	return chirpSchema{
 		Id:        chirp.ID,
 		CreatedAt: chirp.CreatedAt,
 		UpdatedAt: chirp.UpdatedAt,
 		Body:      chirp.Body,
 		UserId:    chirp.UserID,
-	})
+	}
 }

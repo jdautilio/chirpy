@@ -32,6 +32,7 @@ func main() {
 	serveMux.HandleFunc("GET  /admin/metrics", cfg.metricsHandler)
 	serveMux.HandleFunc("POST /admin/reset",   cfg.resetHandler)
 
+	serveMux.HandleFunc("GET  /api/chirps", cfg.listChirpsHandler)
 	serveMux.HandleFunc("POST /api/chirps", cfg.createChirpHandler)
 
 	fileServer :=
