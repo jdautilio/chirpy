@@ -1,6 +1,7 @@
 package main
 
 import (
+	auth "chirpy/internal"
 	"chirpy/internal/database"
 	"database/sql"
 	"errors"
@@ -22,16 +23,19 @@ type chirpSchema struct {
 func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request) {
 	type params struct {
 		Body   string    `json:"body"`
-		UserId uuid.UUID `json:"user_id"`
 	}
 
 	type errorStruct struct {
 		Error string `json:"error"`
 	}
 
-	var p params;
-	err := decodeBody(r, &p)
+	userID, err := validateToken(w, r, cfg.secret)
 	if err != nil {
+		return
+	}
+
+	var p params;
+	if err := decodeBody(r, &p); err != nil {
 		respond(w, 400, errorStruct{ err.Error() })
 		return
 	}
@@ -43,7 +47,7 @@ func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request)
 
 	chirp, err := cfg.dbQueries.CreateChirp(r.Context(), database.CreateChirpParams{
 		Body: p.Body,
-		UserID: p.UserId,
+		UserID: userID,
 	})
 
 	if err != nil {
@@ -53,6 +57,22 @@ func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request)
 	}
 
 	respond(w, 201, asChirpSchema(chirp))
+}
+
+func validateToken(w http.ResponseWriter, r *http.Request, secret string) (uuid.UUID, error) {
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return uuid.Nil, err
+	}
+
+	userID, err := auth.ValidateJWT(token, secret)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return uuid.Nil, err
+	}
+
+	return userID, nil
 }
 
 func (cfg *apiConfig) listChirpsHandler(w http.ResponseWriter, r *http.Request) {

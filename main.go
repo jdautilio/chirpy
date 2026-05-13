@@ -60,6 +60,7 @@ func (cfg *apiConfig) initialize() error {
 	}
 
 	cfg.platform = os.Getenv("PLATFORM")
+	cfg.secret   = os.Getenv("SECRET")
 
 	return nil
 }
