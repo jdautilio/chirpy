@@ -47,6 +47,12 @@ func (cfg *apiConfig) resetHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := cfg.dbQueries.DeleteRefreshTokens(r.Context()); err != nil {
+		log.Println("Failed to delete refresh_tokens: ", err)
+		w.WriteHeader(500)
+		return
+	}
+
 	if err := cfg.dbQueries.DeleteChirps(r.Context()); err != nil {
 		log.Println("Failed to delete chirps: ", err)
 		w.WriteHeader(500)

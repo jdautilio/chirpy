@@ -62,13 +62,13 @@ func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request)
 func validateToken(w http.ResponseWriter, r *http.Request, secret string) (uuid.UUID, error) {
 	token, err := auth.GetBearerToken(r.Header)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, err.Error(), http.StatusUnauthorized)
 		return uuid.Nil, err
 	}
 
 	userID, err := auth.ValidateJWT(token, secret)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, err.Error(), http.StatusUnauthorized)
 		return uuid.Nil, err
 	}
 

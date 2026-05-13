@@ -65,12 +65,12 @@ func (cfg *apiConfig) LoginHandler(w http.ResponseWriter, r *http.Request) {
 	type loginParamsType struct {
 		Email            string `json:"email"`
 		Password         string `json:"password"`
-		ExpiresInSeconds int    `json:"expires_in_seconds"`
 	}
 
 	type responseType struct {
 		userSchema
-		Token string `json:"token"`
+		Token        string `json:"token"`
+		RefreshToken string `json:"refresh_token"`
 	}
 
 	var params loginParamsType
@@ -104,29 +104,120 @@ func (cfg *apiConfig) LoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	expiration := calculateExpiration(params.ExpiresInSeconds)
-
-	token, err := auth.MakeJWT(user.ID, cfg.secret, expiration)
+	accessToken, err := auth.MakeJWT(user.ID, cfg.secret, 1 * time.Hour)
 	if err != nil {
 		log.Println("Failed to generate token:", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
 
+	refreshToken, err := createRefreshToken(w, r, cfg, user.ID)
+	if err != nil {
+		return
+	}
+
 	respond(w, http.StatusOK, responseType{
 		userSchema: userAsSchema(user),
-		Token: token,
+		Token: accessToken,
+		RefreshToken: refreshToken,
 	})
 }
 
-func calculateExpiration(expirationSeconds int) time.Duration {
-	defaultExpirationSeconds := 1*60*60
-
-	if expirationSeconds == 0 || expirationSeconds > defaultExpirationSeconds {
-		return time.Duration(defaultExpirationSeconds) * time.Second
+func (cfg *apiConfig) RefreshHandler(w http.ResponseWriter, r *http.Request) {
+	type responseType struct {
+		Token string `json:"token"`
 	}
 
-	return time.Duration(expirationSeconds) * time.Second
+	refreshToken, ok := findRefreshToken(w, r, cfg)
+	if !ok {
+		return
+	}
+
+	expired := refreshToken.ExpiresAt.Before(time.Now())
+	if expired {
+		http.Error(w, "Refresh token expired", http.StatusUnauthorized)
+		return
+	}
+
+	revoked := refreshToken.RevokedAt.Valid
+	if revoked {
+		http.Error(w, "Refresh token revoked", http.StatusUnauthorized)
+		return
+	}
+
+	userID := refreshToken.UserID
+
+	accessToken, err := auth.MakeJWT(userID, cfg.secret, 1 * time.Hour)
+	if err != nil {
+		log.Println("Failed to make JWT:", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	respond(w, http.StatusOK, responseType{ accessToken })
+}
+
+func findRefreshToken(w http.ResponseWriter, r *http.Request, cfg *apiConfig) (database.RefreshToken, bool) {
+	token, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return database.RefreshToken{}, false
+	}
+
+	refreshToken, err := cfg.dbQueries.FindRefreshTokenByToken(r.Context(), token)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			http.Error(w, "Refresh token not found", http.StatusUnauthorized)
+		} else {
+			log.Println("Failed to find refresh token:", err)
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+
+		return database.RefreshToken{}, false
+	}
+
+	return refreshToken, true
+}
+
+func (cfg *apiConfig) RevokeHandler(w http.ResponseWriter, r *http.Request) {
+	refreshToken, ok := findRefreshToken(w, r, cfg)
+	if !ok {
+		return
+	}
+
+	token := auth.MakeRefreshToken()
+
+	err := cfg.dbQueries.UpdateRefreshToken(r.Context(), database.UpdateRefreshTokenParams{
+		Token: refreshToken.Token,
+		Token_2: token,
+	})
+
+	if err != nil {
+		log.Println("Failed to update refresh token:", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func createRefreshToken(w http.ResponseWriter, r *http.Request, cfg *apiConfig, userID uuid.UUID) (string, error) {
+	token        := auth.MakeRefreshToken()
+	expiresAt := time.Now().Add(60 * 24 * time.Hour)
+
+	_, err := cfg.dbQueries.CreateRefreshToken(r.Context(), database.CreateRefreshTokenParams{
+		Token: token,
+		UserID: userID,
+		ExpiresAt: expiresAt,
+	})
+
+	if err != nil {
+		log.Println("Failed to create refresh token:", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return "", err
+	}
+
+	return token, nil
 }
 
 func userAsSchema(user database.User) userSchema {
