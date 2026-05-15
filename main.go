@@ -31,6 +31,8 @@ func main() {
 	serveMux.HandleFunc("GET  /api/healthz",   healthHandler)
 
 	serveMux.HandleFunc("POST /api/users",     cfg.CreateUserHandler)
+	serveMux.HandleFunc("PUT  /api/users",     cfg.UpdateUserHandler)
+
 	serveMux.HandleFunc("POST /api/login",     cfg.LoginHandler)
 	serveMux.HandleFunc("POST /api/refresh",   cfg.RefreshHandler)
 	serveMux.HandleFunc("POST /api/revoke",    cfg.RevokeHandler)
@@ -38,6 +40,7 @@ func main() {
 	serveMux.HandleFunc("GET  /api/chirps",           cfg.listChirpsHandler)
 	serveMux.HandleFunc("GET  /api/chirps/{chirpID}", cfg.getChirpHandler)
 	serveMux.HandleFunc("POST /api/chirps",           cfg.createChirpHandler)
+	serveMux.HandleFunc("DELETE /api/chirps/{chirpID}", cfg.deleteChirpHandler)
 
 	fileServer :=
 		cfg.middlewareMetricsInc(

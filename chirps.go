@@ -116,6 +116,29 @@ func (cfg *apiConfig) getChirpHandler(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, asChirpSchema(chirp))
 }
 
+func (cfg *apiConfig) deleteChirpHandler(w http.ResponseWriter, r *http.Request) {
+	userID, err := validateToken(w, r, cfg.secret)
+	if err != nil {
+		return
+	}
+
+	chirpID := uuid.MustParse(r.PathValue("chirpID"))
+	chirp, err := cfg.dbQueries.GetChirp(r.Context(), chirpID)
+
+	if err != nil && errors.Is(err, sql.ErrNoRows) {
+		w.WriteHeader(404)
+		return
+	}
+
+	if chirp.UserID != userID {
+		w.WriteHeader(403)
+		return
+	}
+
+	cfg.dbQueries.DeleteChirpByID(r.Context(), chirpID)
+	w.WriteHeader(204)
+}
+
 func asChirpSchema(chirp database.Chirp) chirpSchema {
 	return chirpSchema{
 		Id:        chirp.ID,

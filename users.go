@@ -201,6 +201,41 @@ func (cfg *apiConfig) RevokeHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (cfg *apiConfig) UpdateUserHandler(w http.ResponseWriter, r *http.Request) {
+	type paramsType struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+
+	userID, err := validateToken(w, r, cfg.secret)
+	if err != nil {
+		return
+	}
+
+	user, _ := cfg.dbQueries.GetUserByID(r.Context(), userID)
+
+	var params paramsType
+	if err := decodeBody(r, &params); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	if params.Email != "" {
+		user, _ = cfg.dbQueries.UpdateUserEmailByID(r.Context(), database.UpdateUserEmailByIDParams{
+			ID: userID, Email: params.Email,
+		})
+	}
+
+	if params.Password != "" {
+		hashedPassword, _ := auth.HashPassword(params.Password)
+		user, _ = cfg.dbQueries.UpdateUserPasswordByID(r.Context(), database.UpdateUserPasswordByIDParams{
+			ID: userID, HashedPassword: sql.NullString{ String: hashedPassword, Valid: true },
+		})
+	}
+
+	respond(w, 200, userAsSchema(user))
+}
+
 func createRefreshToken(w http.ResponseWriter, r *http.Request, cfg *apiConfig, userID uuid.UUID) (string, error) {
 	token        := auth.MakeRefreshToken()
 	expiresAt := time.Now().Add(60 * 24 * time.Hour)
