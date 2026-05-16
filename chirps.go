@@ -76,7 +76,17 @@ func validateToken(w http.ResponseWriter, r *http.Request, secret string) (uuid.
 }
 
 func (cfg *apiConfig) listChirpsHandler(w http.ResponseWriter, r *http.Request) {
-	chirps, err := cfg.dbQueries.ListChirpsByCreatedAtAsc(r.Context())
+	authorIDStr := r.URL.Query().Get("author_id")
+
+	var chirps []database.Chirp
+	var err error
+
+	if authorIDStr != "" {
+		authorID := uuid.MustParse(authorIDStr)
+		chirps, err = cfg.dbQueries.ListChirpsByUserIDOrderedByCreatedAtAsc(r.Context(), authorID)
+	} else {
+		chirps, err = cfg.dbQueries.ListChirpsByCreatedAtAsc(r.Context())
+	}
 	if (err != nil) {
 		log.Println("Failed to list chirps:", err)
 		w.WriteHeader(500)
