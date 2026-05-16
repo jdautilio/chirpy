@@ -1,6 +1,7 @@
 package main
 
 import (
+	auth "chirpy/internal"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -14,6 +15,12 @@ func (cfg *apiConfig) polkaWebhookHandler(w http.ResponseWriter, r *http.Request
 		Data  struct {
 			UserID uuid.UUID `json:"user_id"`
 		} `json:"data"`
+	}
+
+	apiKey, err := auth.GetAPIKey(r.Header)
+	if err != nil || apiKey != cfg.polkaKey {
+		w.WriteHeader(401)
+		return
 	}
 
 	var param paramType

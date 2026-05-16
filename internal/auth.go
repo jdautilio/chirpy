@@ -75,3 +75,14 @@ func MakeRefreshToken() string {
 
 	return hex.EncodeToString(bytes)
 }
+
+func GetAPIKey(headers http.Header) (string, error) {
+	authHeader := headers.Get("Authorization")
+	authWords := strings.Split(authHeader, " ")
+
+	if len(authWords) != 2 || authWords[0] != "ApiKey" {
+		return "", fmt.Errorf("Bad authorization: Expected ApiKey <token>")
+	}
+
+	return authWords[1], nil
+}
