@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,7 +23,7 @@ type chirpSchema struct {
 
 func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request) {
 	type params struct {
-		Body   string    `json:"body"`
+		Body string `json:"body"`
 	}
 
 	type errorStruct struct {
@@ -34,19 +35,19 @@ func (cfg *apiConfig) createChirpHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	var p params;
+	var p params
 	if err := decodeBody(r, &p); err != nil {
-		respond(w, 400, errorStruct{ err.Error() })
+		respond(w, 400, errorStruct{err.Error()})
 		return
 	}
 
 	if len(p.Body) > 140 {
-		respond(w, 400, errorStruct{ "Chirp is too long" })
+		respond(w, 400, errorStruct{"Chirp is too long"})
 		return
 	}
 
 	chirp, err := cfg.dbQueries.CreateChirp(r.Context(), database.CreateChirpParams{
-		Body: p.Body,
+		Body:   p.Body,
 		UserID: userID,
 	})
 
@@ -77,6 +78,7 @@ func validateToken(w http.ResponseWriter, r *http.Request, secret string) (uuid.
 
 func (cfg *apiConfig) listChirpsHandler(w http.ResponseWriter, r *http.Request) {
 	authorIDStr := r.URL.Query().Get("author_id")
+	s := r.URL.Query().Get("sort")
 
 	var chirps []database.Chirp
 	var err error
@@ -87,10 +89,16 @@ func (cfg *apiConfig) listChirpsHandler(w http.ResponseWriter, r *http.Request) 
 	} else {
 		chirps, err = cfg.dbQueries.ListChirpsByCreatedAtAsc(r.Context())
 	}
-	if (err != nil) {
+	if err != nil {
 		log.Println("Failed to list chirps:", err)
 		w.WriteHeader(500)
 		return
+	}
+
+	if s == "desc" {
+		sort.Slice(chirps, func(i, j int) bool {
+			return chirps[j].CreatedAt.Before(chirps[i].CreatedAt)
+		})
 	}
 
 	chirpSchemas := Map(chirps, asChirpSchema)
@@ -101,13 +109,17 @@ func (cfg *apiConfig) listChirpsHandler(w http.ResponseWriter, r *http.Request) 
 func (cfg *apiConfig) getChirpHandler(w http.ResponseWriter, r *http.Request) {
 	chirpIDStr := r.PathValue("chirpID")
 	if chirpIDStr == "" {
-		respond(w, 400, struct{ Error string `json:"error"` }{ "Param missing: chirpID" })
+		respond(w, 400, struct {
+			Error string `json:"error"`
+		}{"Param missing: chirpID"})
 		return
 	}
 
 	chirpID, err := uuid.Parse(chirpIDStr)
 	if err != nil {
-		respond(w, 400, struct{ Error string `json:"error"` }{ "Bad ID format: " + chirpIDStr })
+		respond(w, 400, struct {
+			Error string `json:"error"`
+		}{"Bad ID format: " + chirpIDStr})
 		return
 	}
 
