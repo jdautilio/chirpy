@@ -36,3 +36,10 @@ update users
 set hashed_password = $2
 where id = $1
 returning *;
+
+
+-- name: UpgradeToRedByID :one
+update users
+set is_chirpy_red = true
+where id = $1
+returning *;

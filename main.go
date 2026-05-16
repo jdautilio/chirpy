@@ -42,6 +42,8 @@ func main() {
 	serveMux.HandleFunc("POST /api/chirps",           cfg.createChirpHandler)
 	serveMux.HandleFunc("DELETE /api/chirps/{chirpID}", cfg.deleteChirpHandler)
 
+	serveMux.HandleFunc("POST /api/polka/webhooks", cfg.polkaWebhookHandler)
+
 	fileServer :=
 		cfg.middlewareMetricsInc(
 			http.StripPrefix("/app/",
